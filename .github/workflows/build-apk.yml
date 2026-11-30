@@ -1,0 +1,160 @@
+name: Build Android APK
+
+# 触发方式：仅手动 workflow_dispatch。
+# 上游 sync 后想自动构建，需要 sync-upstream workflow 先有至少一次成功 run 才能加 workflow_run trigger。
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: '更新说明（可选）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # Install both 34 and 35 to cover capacitor projects that bump compileSdk to 35.
+          packages: 'platforms;android-34 platforms;android-35 build-tools;34.0.0 build-tools;35.0.0'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web (dist)
+        run: pnpm run build
+        env:
+          VITE_HIDE_BUILD_BADGE: '1'
+          VITE_AMSG_NATIVE_PUSH: 'true'
+
+      - name: Add Android platform
+        run: pnpm exec cap add android
+      - name: Sync Capacitor
+        run: pnpm exec cap sync android
+      - name: Apply Android startup window
+        run: install -m 0644 scripts/android/MainActivity.java android/app/src/main/java/com/aetheros/simulator/MainActivity.java
+      - name: Install fixed Android debug signing key
+        shell: bash
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_B64" ]; then
+            echo "Missing ANDROID_DEBUG_KEYSTORE_B64 repository secret" >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
+      - name: Apply SullyOS launcher icon
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { mkdir } from 'node:fs/promises';
+          import sharp from 'sharp';
+
+          const iconSizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+          for (const [density, size] of Object.entries(iconSizes)) {
+            const directory = `android/app/src/main/res/mipmap-${density}`;
+            await mkdir(directory, { recursive: true });
+            await sharp('public/icons/icon-512.png')
+              .resize(size, size, { fit: 'inside' })
+              .toFile(`${directory}/sully_launcher.png`);
+          }
+          JS
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          text = manifest.read_text(encoding='utf-8')
+          text = text.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/sully_launcher"')
+          text = text.replace('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@mipmap/sully_launcher"')
+          manifest.write_text(text, encoding='utf-8')
+          if '@mipmap/sully_launcher' not in text:
+              raise SystemExit('Failed to patch Android launcher icon references')
+          PY
+      - name: Build and sign Debug APK with fixed key
+        working-directory: android
+        shell: bash
+        run: |
+          ./gradlew assembleDebug --no-daemon -x lint
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          UNSIGNED_COPY="app/build/outputs/apk/debug/app-debug-gradle.apk"
+          mv "$APK" "$UNSIGNED_COPY"
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out "$APK" \
+            "$UNSIGNED_COPY"
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK"
+          rm -f "$UNSIGNED_COPY"
+
+
+      - name: Generate build tag
+        id: date
+        run: echo "date=$(date +'%Y-%m-%d-%H-%M')" >> $GITHUB_OUTPUT
+
+      - name: Collect changelog since last release
+        id: changelog
+        shell: bash
+        run: |
+          # 找上一个 release tag（按 v*-*-*-*-* 格式 + 创建时间倒序），用它当起点拉 commit 列表。
+          # 找不到任何历史 tag 时（首次构建）就只列当前 commit。
+          LAST_TAG=$(git tag --list 'v[0-9]*' --sort=-creatordate | head -1 || true)
+          echo "Last tag: ${LAST_TAG:-<none>}"
+          if [ -n "$LAST_TAG" ]; then
+            # 跳过 merge commit、限制首行（oneline），列至上次 tag 以来所有 commit
+            LOG=$(git log "${LAST_TAG}..HEAD" --no-merges --pretty='- %s' | head -30)
+          else
+            LOG=$(git log -1 --no-merges --pretty='- %s')
+          fi
+          # 多行变量输出到 GITHUB_OUTPUT 要用 EOF heredoc 形式
+          {
+            echo "log<<CHANGELOG_EOF"
+            echo "$LOG"
+            echo "CHANGELOG_EOF"
+          } >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release with APK (Draft — 不公开)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.date.outputs.date }}-${{ github.run_number }}
+          name: SullyOS-NuiAPK ${{ steps.date.outputs.date }}
+          body: |
+            SullyOS-NuiAPK debug build (${{ steps.date.outputs.date }})
+
+            ## 本次更新
+            ${{ github.event.inputs.release_notes }}
+
+            ## 自动 changelog（自上次 release 以来）
+            ${{ steps.changelog.outputs.log }}
+
+            Built from commit: ${{ github.sha }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          draft: true
+          prerelease: false
