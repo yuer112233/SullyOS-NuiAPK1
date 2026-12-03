@@ -42,10 +42,11 @@ export async function refreshFriendWeibo(onStatus:(status:string)=>void=()=>{}) 
 
 /** Manual refresh: imported content becomes visible before a single character request begins. */
 export async function refreshFriendFeed(user: UserProfile, globalApi: APIConfig, realtimeConfig?: RealtimeConfig,
-    onStatus: (status: string) => void = () => {}, random = Math.random, commentPostId?: string) {
+    onStatus: (status: string) => void = () => {}, random = Math.random, commentPostId?: string,
+    options?: {charId?: string; selfOnly?: boolean; skipWeibo?: boolean}) {
     const source=commentPostId?'comments':'refresh';
     const lease = createLocalId(), warnings: string[] = [];
-    const weibo=commentPostId?undefined:await refreshFriendWeibo(onStatus);
+    const weibo=commentPostId||options?.skipWeibo?undefined:await refreshFriendWeibo(onStatus);
     if(weibo)warnings.push(...weibo.warnings);
     let acquired=false;
     await mutateFriendFeed(feed => {
@@ -65,8 +66,8 @@ export async function refreshFriendFeed(user: UserProfile, globalApi: APIConfig,
         const post=commentPostId?current.posts.find(p=>p.id===commentPostId):undefined;
         if(commentPostId&&!post)throw Error('这条动态已经不存在');
         const pool=post?friendCommentPool(characters.filter(c=>friendPostsForCharacter(current,c.id).some(p=>p.id===post.id)),post,settings,current):characters;
-        let char = weightedFriendPick(pool.map(c => ({value: c, weight: settings.characterWeights[c.id] ?? 10})), random);
-        const kind = weightedFriendPick((['self', 'related', 'stranger'] as FriendRefreshKind[]).map(value => ({value,
+        let char = options?.charId ? characters.find(c => c.id === options.charId) : weightedFriendPick(pool.map(c => ({value: c, weight: settings.characterWeights[c.id] ?? 10})), random);
+        const kind = options?.selfOnly ? 'self' as FriendRefreshKind : weightedFriendPick((['self', 'related', 'stranger'] as FriendRefreshKind[]).map(value => ({value,
             weight: value !== 'self' && (!settings.npcEnabled||char?.phoneState?.allowFictionalContacts===false) ? 0 : settings.contentWeights[value]})), random);
         if (!char || !kind) return {warnings, message: weibo?.message||(post?.source&&!settings.realContentEnabled?'尚未允许角色阅读真实内容，可在设置中开启':'没有可抽取的角色或内容类型，请在设置中调整权重')};
         // A self round must not pay for a reply that landing will reject as a monologue.
@@ -81,7 +82,7 @@ export async function refreshFriendFeed(user: UserProfile, globalApi: APIConfig,
         charId = char.id;
         const api = await resolveFriendFeedApi(globalApi, char);
         if (!api?.baseUrl || !api.model) throw Error('请在哔哔的 API 设置中配置独立 API，或检查角色 / 全局 API；已有内容已保留');
-        task = await prepareFriendFeedEmotionTask(charId, random, undefined, source, kind, commentPostId);
+        task = await prepareFriendFeedEmotionTask(charId, random, undefined, source, kind, commentPostId, undefined, options?.selfOnly ? {selfOnly: true} : undefined);
         if (!task) return {warnings, message: '已刷新，这位朋友刚刚参与过，稍后再试'};
         const maxTokens = commentPostId ? FRIEND_REPLY_OUTPUT_TOKENS : FRIEND_FEED_OUTPUT_TOKENS;
         const prompt = withFriendFeedOutputBudget(task.prompt, maxTokens);

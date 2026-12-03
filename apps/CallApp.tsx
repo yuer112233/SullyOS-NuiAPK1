@@ -4725,7 +4725,7 @@ ${sentencePlan}`;
               <span className="text-[10px] text-white/40 shrink-0">
                 {canHandsFree
                   ? '免提聆听中 · 说完停顿一下自动发送'
-                  : sttCfg.provider === 'cloud' || activeSttProvider === 'browser' ? '在听了，点麦克风结束' : `正在录音（${getSttProviderLabel(activeSttProvider)}），说完再点一下麦克风转成文字`}
+                  : sttCfg.provider === 'cloud' ? '在听了，点麦克风结束' : `正在录音（${getSttProviderLabel(activeSttProvider)}），说完再点一下麦克风转成文字`}
               </span>
             </div>
           )}

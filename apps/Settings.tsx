@@ -3764,139 +3764,6 @@ const Settings: React.FC = () => {
                 {visionStatusMsg && (
                   <div className="text-[11px] text-center text-violet-600 bg-violet-50 px-3 py-2 rounded-xl">{visionStatusMsg}</div>
                 )}
-
-                {/* 生图 API：角色自拍 / 哔哔配图，兼容 OpenAI images 协议 */}
-                <div className="pt-4 mt-1 border-t border-slate-100 space-y-3">
-                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3.5">
-                        <div className="flex items-center justify-between gap-3">
-                            <div>
-                                <div className="text-xs font-bold text-slate-600">生图 API（角色自拍 / 配图）</div>
-                                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
-                                    支持 OpenAI images 与 Stable Diffusion WebUI 等协议。开启后，聊天里的
-                                    <span className="font-semibold text-emerald-600"> [[IMAGE: 画面 | 说明]] </span>
-                                    和哔哔主帖里的配图指令才会真的去生图。
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-checked={localImageEnabled}
-                                onClick={handleToggleImageApi}
-                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${localImageEnabled ? 'bg-emerald-500' : 'bg-slate-200'}`}
-                            >
-                                <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${localImageEnabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">生图协议</label>
-                        <select
-                            value={localImageProtocol}
-                            onChange={event => {
-                                setLocalImageProtocol(normalizeImageApiProtocol(event.target.value));
-                                setImageModelOptions([]);
-                                setImageModelsMsg(null);
-                            }}
-                            className="w-full bg-white/80 border border-slate-200/60 rounded-xl px-3 py-2.5 text-xs"
-                        >
-                            {IMAGE_API_PROTOCOL_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                        </select>
-                        <p className="mt-1 text-[9px] text-slate-400 leading-relaxed px-1">
-                            {localImageProtocol === 'openai' && '纯文生图：参考图不会进入请求；反向词并入正向提示词。DALL·E 3 只认官方参数，不会收到 negative_prompt。'}
-                            {localImageProtocol === 'openai-edits' && '垫图：参考图 / 锁脸照会下载后以 multipart 文件发到 /images/edits；没有参考图时会明确报错。'}
-                            {localImageProtocol === 'sd-webui' && '连本机或局域网的 Stable Diffusion WebUI：支持 negative_prompt；有参考图时走 img2img（init_images）。'}
-                        </p>
-                    </div>
-
-                    <div className={`space-y-3 transition-opacity ${localImageEnabled ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
-                        <div>
-                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">Base URL</label>
-                            <input
-                                type="text"
-                                spellCheck={false}
-                                value={localImageUrl}
-                                onChange={event => { setLocalImageUrl(event.target.value); setImageModelOptions([]); setImageModelsMsg(null); }}
-                                placeholder={localImageProtocol === 'sd-webui' ? 'http://127.0.0.1:7860' : 'https://api.openai.com/v1'}
-                                className="w-full bg-white/50 border border-slate-200/60 rounded-xl px-4 py-2.5 text-sm font-mono focus:bg-white transition-all"
-                            />
-                        </div>
-                        <div>
-                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">{localImageProtocol === 'sd-webui' ? 'API Key（可留空）' : 'API Key'}</label>
-                            <input
-                                type="password"
-                                name="image-api-key"
-                                autoComplete="new-password"
-                                spellCheck={false}
-                                value={localImageKey}
-                                onChange={event => { setLocalImageKey(event.target.value); setImageModelOptions([]); setImageModelsMsg(null); }}
-                                placeholder={localImageProtocol === 'sd-webui' ? '没有就留空' : 'sk-...'}
-                                className="w-full bg-white/50 border border-slate-200/60 rounded-xl px-4 py-2.5 text-sm font-mono focus:bg-white transition-all"
-                            />
-                        </div>
-                        <div>
-                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">{localImageProtocol === 'sd-webui' ? '模型 / Checkpoint（可留空）' : '生图模型'}</label>
-                            <input
-                                type="text"
-                                spellCheck={false}
-                                value={localImageModel}
-                                onChange={event => setLocalImageModel(event.target.value)}
-                                placeholder={localImageProtocol === 'sd-webui' ? '留空使用当前加载的模型' : 'dall-e-3 / gpt-image-1'}
-                                className="w-full bg-white/50 border border-slate-200/60 rounded-xl px-4 py-2.5 text-sm font-mono focus:bg-white transition-all"
-                            />
-                            {imageModelOptions.length > 0 && (
-                                <select
-                                    value={imageModelOptions.includes(normalizeApiModel(localImageModel)) ? localImageModel : ''}
-                                    onChange={event => { if (event.target.value) { setLocalImageModel(event.target.value); setImageModelsMsg(null); } }}
-                                    className="mt-2 w-full bg-white/80 border border-slate-200/60 rounded-xl px-3 py-2 text-xs font-mono"
-                                >
-                                    <option value="">从拉取到的模型中选择…</option>
-                                    {imageModelOptions.map(id => <option key={id} value={id}>{id}</option>)}
-                                </select>
-                            )}
-                        </div>
-                        <div className="pt-2 border-t border-slate-100">
-                            <ImagePromptPresets
-                                presets={localImagePresets}
-                                activeId={localImageActivePresetId}
-                                disabled={!localImageEnabled}
-                                onChange={setLocalImagePresets}
-                                onApply={handleApplyImagePreset}
-                            />
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={handleFetchImageModels}
-                        disabled={imageModelsLoading}
-                        className="w-full py-3 rounded-2xl font-bold text-emerald-600 bg-white border border-emerald-200 active:scale-95 transition-all disabled:opacity-60"
-                    >
-                        {imageModelsLoading ? '拉取中…' : '拉取模型列表'}
-                    </button>
-                    {imageModelsMsg && (
-                        <div className={`text-[11px] text-center px-3 py-2 rounded-xl ${imageModelsMsg.startsWith('✅') ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                            {imageModelsMsg}
-                        </div>
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => handleSaveImageApi()}
-                        className="w-full py-3 rounded-2xl font-bold text-white shadow-lg shadow-emerald-500/20 bg-emerald-500 active:scale-95 transition-all"
-                    >
-                        保存生图 API
-                    </button>
-                    {imageStatusMsg && (
-                        <div className="text-[11px] text-center text-emerald-600 bg-emerald-50 px-3 py-2 rounded-xl">{imageStatusMsg}</div>
-                    )}
-                    <p className="text-[9px] text-slate-300 px-1 leading-relaxed">
-                        {localImageProtocol === 'sd-webui'
-                            ? '请求走 /sdapi/v1/txt2img（有参考图时走 img2img），优先取 base64 结果并存进本地图片库。'
-                            : localImageProtocol === 'openai-edits'
-                                ? '请求走 /images/edits，参考图会以 multipart 文件发送；没有可用参考图时会明确报错，不会静默退化成纯文生图。'
-                                : '请求走 /images/generations，优先取 base64 结果并存进本地图片库。'}聊天每条回复最多 1 张，哔哔每条主帖最多 3 张；失败只提示，不打断聊天。模型列表只用于选择模型名，生图是否可用以实际发起生图请求为准。
-                    </p>
-                </div>
               </div>
             )}
             </SettingsTabs>
@@ -4074,6 +3941,157 @@ const Settings: React.FC = () => {
                         {audioTestResult}
                     </div>
                 )}
+            </div>
+        </SettingsSection>
+
+        {/* 生图 API：角色自拍 / 哔哔配图，独立板块，兼容 OpenAI images 协议 */}
+        <SettingsSection
+            title="生图 API"
+            badge={
+                <span className={`text-[9px] font-bold px-2 py-1 rounded-full ${
+                    localImageEnabled ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'
+                }`}>
+                    {localImageEnabled ? '已接入' : '未接入'}
+                </span>
+            }
+            icon={
+                <div className="p-2 bg-emerald-100/60 rounded-xl text-emerald-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                    </svg>
+                </div>
+            }
+        >
+            <div className="space-y-4">
+                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3.5">
+                        <div className="flex items-center justify-between gap-3">
+                            <div>
+                                <div className="text-xs font-bold text-slate-600">生图 API（角色自拍 / 配图）</div>
+                                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
+                                    支持 OpenAI images 与 Stable Diffusion WebUI 等协议。开启后，聊天里的
+                                    <span className="font-semibold text-emerald-600"> [[IMAGE: 画面 | 说明]] </span>
+                                    和哔哔主帖里的配图指令才会真的去生图。
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={localImageEnabled}
+                                onClick={handleToggleImageApi}
+                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${localImageEnabled ? 'bg-emerald-500' : 'bg-slate-200'}`}
+                            >
+                                <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${localImageEnabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">生图协议</label>
+                        <select
+                            value={localImageProtocol}
+                            onChange={event => {
+                                setLocalImageProtocol(normalizeImageApiProtocol(event.target.value));
+                                setImageModelOptions([]);
+                                setImageModelsMsg(null);
+                            }}
+                            className="w-full bg-white/80 border border-slate-200/60 rounded-xl px-3 py-2.5 text-xs"
+                        >
+                            {IMAGE_API_PROTOCOL_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </select>
+                        <p className="mt-1 text-[9px] text-slate-400 leading-relaxed px-1">
+                            {localImageProtocol === 'openai' && '纯文生图：参考图不会进入请求；反向词并入正向提示词。DALL·E 3 只认官方参数，不会收到 negative_prompt。'}
+                            {localImageProtocol === 'openai-edits' && '垫图：参考图 / 锁脸照会下载后以 multipart 文件发到 /images/edits；没有参考图时会明确报错。'}
+                            {localImageProtocol === 'sd-webui' && '连本机或局域网的 Stable Diffusion WebUI：支持 negative_prompt；有参考图时走 img2img（init_images）。'}
+                        </p>
+                    </div>
+
+                    <div className={`space-y-3 transition-opacity ${localImageEnabled ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
+                        <div>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">Base URL</label>
+                            <input
+                                type="text"
+                                spellCheck={false}
+                                value={localImageUrl}
+                                onChange={event => { setLocalImageUrl(event.target.value); setImageModelOptions([]); setImageModelsMsg(null); }}
+                                placeholder={localImageProtocol === 'sd-webui' ? 'http://127.0.0.1:7860' : 'https://api.openai.com/v1'}
+                                className="w-full bg-white/50 border border-slate-200/60 rounded-xl px-4 py-2.5 text-sm font-mono focus:bg-white transition-all"
+                            />
+                        </div>
+                        <div>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">{localImageProtocol === 'sd-webui' ? 'API Key（可留空）' : 'API Key'}</label>
+                            <input
+                                type="password"
+                                name="image-api-key"
+                                autoComplete="new-password"
+                                spellCheck={false}
+                                value={localImageKey}
+                                onChange={event => { setLocalImageKey(event.target.value); setImageModelOptions([]); setImageModelsMsg(null); }}
+                                placeholder={localImageProtocol === 'sd-webui' ? '没有就留空' : 'sk-...'}
+                                className="w-full bg-white/50 border border-slate-200/60 rounded-xl px-4 py-2.5 text-sm font-mono focus:bg-white transition-all"
+                            />
+                        </div>
+                        <div>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block pl-1">{localImageProtocol === 'sd-webui' ? '模型 / Checkpoint（可留空）' : '生图模型'}</label>
+                            <input
+                                type="text"
+                                spellCheck={false}
+                                value={localImageModel}
+                                onChange={event => setLocalImageModel(event.target.value)}
+                                placeholder={localImageProtocol === 'sd-webui' ? '留空使用当前加载的模型' : 'dall-e-3 / gpt-image-1'}
+                                className="w-full bg-white/50 border border-slate-200/60 rounded-xl px-4 py-2.5 text-sm font-mono focus:bg-white transition-all"
+                            />
+                            {imageModelOptions.length > 0 && (
+                                <select
+                                    value={imageModelOptions.includes(normalizeApiModel(localImageModel)) ? localImageModel : ''}
+                                    onChange={event => { if (event.target.value) { setLocalImageModel(event.target.value); setImageModelsMsg(null); } }}
+                                    className="mt-2 w-full bg-white/80 border border-slate-200/60 rounded-xl px-3 py-2 text-xs font-mono"
+                                >
+                                    <option value="">从拉取到的模型中选择…</option>
+                                    {imageModelOptions.map(id => <option key={id} value={id}>{id}</option>)}
+                                </select>
+                            )}
+                        </div>
+                        <div className="pt-2 border-t border-slate-100">
+                            <ImagePromptPresets
+                                presets={localImagePresets}
+                                activeId={localImageActivePresetId}
+                                disabled={!localImageEnabled}
+                                onChange={setLocalImagePresets}
+                                onApply={handleApplyImagePreset}
+                            />
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleFetchImageModels}
+                        disabled={imageModelsLoading}
+                        className="w-full py-3 rounded-2xl font-bold text-emerald-600 bg-white border border-emerald-200 active:scale-95 transition-all disabled:opacity-60"
+                    >
+                        {imageModelsLoading ? '拉取中…' : '拉取模型列表'}
+                    </button>
+                    {imageModelsMsg && (
+                        <div className={`text-[11px] text-center px-3 py-2 rounded-xl ${imageModelsMsg.startsWith('✅') ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                            {imageModelsMsg}
+                        </div>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => handleSaveImageApi()}
+                        className="w-full py-3 rounded-2xl font-bold text-white shadow-lg shadow-emerald-500/20 bg-emerald-500 active:scale-95 transition-all"
+                    >
+                        保存生图 API
+                    </button>
+                    {imageStatusMsg && (
+                        <div className="text-[11px] text-center text-emerald-600 bg-emerald-50 px-3 py-2 rounded-xl">{imageStatusMsg}</div>
+                    )}
+                    <p className="text-[9px] text-slate-300 px-1 leading-relaxed">
+                        {localImageProtocol === 'sd-webui'
+                            ? '请求走 /sdapi/v1/txt2img（有参考图时走 img2img），优先取 base64 结果并存进本地图片库。'
+                            : localImageProtocol === 'openai-edits'
+                                ? '请求走 /images/edits，参考图会以 multipart 文件发送；没有可用参考图时会明确报错，不会静默退化成纯文生图。'
+                                : '请求走 /images/generations，优先取 base64 结果并存进本地图片库。'}聊天每条回复最多 1 张，哔哔每条主帖最多 3 张；失败只提示，不打断聊天。模型列表只用于选择模型名，生图是否可用以实际发起生图请求为准。
+                    </p>
             </div>
         </SettingsSection>
 

@@ -904,7 +904,7 @@ export const startHandsFreeStt = async (
   const minSpeechMs = options.minSpeechMs ?? 400;
   const cloud = options.cloud?.apiKey ? options.cloud : null;
   const provider = cloud ? null : resolveSttProvider(options.apiConfig);
-  if (!cloud && (provider === 'browser' || !provider)) {
+  if (!cloud && !provider) {
     throw new Error('免提对讲需要云端识别或已配置 Key 的语音识别，请在「设置 → 语音与写歌」里配置');
   }
   if (!isAudioRecordingSupported()) {

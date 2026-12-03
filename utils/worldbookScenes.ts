@@ -65,6 +65,7 @@ export const WORLDBOOK_SCENE_CATEGORIES = [
             { id: 'apps.trpg', label: '跑团' },
             { id: 'apps.spark', label: 'Spark' },
             { id: 'apps.friendFeed', label: '哔哔' },
+            { id: 'apps.stamp', label: '集邮社' },
             { id: 'apps.checkPhone', label: '查手机' },
             { id: 'apps.personaSim', label: '人格模拟' },
             { id: 'apps.dream', label: '梦境' },

@@ -51,8 +51,8 @@ const CallPreferencesSheet: React.FC<CallPreferencesSheetProps> = ({
   onClose,
 }) => {
   const activeSttProvider = resolveSttProvider(apiConfig);
-  const [showSttDictionary, setShowSttDictionary] = useState(false);
-  const hasSttDictionary = !!(onSttPromptChange || onSttCorrectionsChange);
+  const [showSttDictionary, setShowSttDictionary] = useState(true);
+  const hasSttDictionary = true;
   // 热词强替换规则：直接读写本地配置，改完立即对下一句 STT final text 生效。
   const [replaceRules, setReplaceRules] = useState<SttReplaceRule[]>(() => loadSttReplaceRules());
   const [newPattern, setNewPattern] = useState('');

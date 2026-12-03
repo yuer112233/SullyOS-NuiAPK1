@@ -875,6 +875,11 @@ export function commitStampPull(args: {
         birthdayFor: extras.birthdayFor,
         anniversaryTitle: extras.anniversaryTitle,
         anniversaryDate: extras.anniversaryDate,
+        stars: draft.rarity === 'SSR' ? 3 : draft.rarity === 'SR' ? 2 : 1,
+        stampLevel: 1,
+        stampProgress: 0,
+        status: 'ready',
+        imageStatus: imageRef ? 'done' : 'off',
     };
     return {
         data: {
@@ -1154,7 +1159,7 @@ async function callStampLlm(args: {
 
     const history = await loadRecentHistory(char.id);
     const messages = await ContextBuilder.buildCharacterRequest(
-        { char: working, user, instructions: args.instructions },
+        { char: working, user, instructions: args.instructions, scene: 'apps.stamp' },
         [...history, { role: 'user', content: args.task }],
     );
 

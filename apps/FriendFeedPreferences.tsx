@@ -58,6 +58,19 @@ export default function FriendFeedPreferences({value, onChange, disabled, embedd
         <p className="friend-feed-settings-hint">用户评论保存后立即调用一次对话 API，由角色或路人接话；帖主私聊会收到评论记录。失败直接显示错误，不后台重试、不等主 API。每次评论会产生模型用量。</p>
         <label className="ff-toggle-row"><span>让路人也来串场<small>世界书 NPC 或陌生网友；首页刷新目标 2～5 条新动态，评论可有 3～6 位路人接话</small></span><input type="checkbox" checked={value.npcEnabled} disabled={disabled}
             onChange={e => change({npcEnabled: e.target.checked})}/></label>
+        <div className="ff-auto-post">
+            <label className="ff-toggle-row"><span>自主发动态</span>
+                <input type="checkbox" checked={value.autoPostEnabled} disabled={disabled} onChange={e => change({autoPostEnabled: e.target.checked})}/></label>
+            <label className="ff-setting-field">发帖上限
+                <span style={{marginLeft: 8, color: '#0f766e', fontWeight: 700}}>{value.autoPostDailyLimit} 条/天</span>
+                <input type="range" min={1} max={5} step={1} value={value.autoPostDailyLimit} disabled={disabled}
+                    onChange={e => change({autoPostDailyLimit: Number(e.target.value)})}/>
+            </label>
+            <label className="ff-toggle-row"><span>自动配图</span>
+                <input type="checkbox" checked={value.autoPostWithImage} disabled={disabled} onChange={e => change({autoPostWithImage: e.target.checked})}/></label>
+            <label className="ff-toggle-row"><span>作息避让<small>忙碌与夜间延后</small></span>
+                <input type="checkbox" checked={value.autoPostRespectSchedule} disabled={disabled} onChange={e => change({autoPostRespectSchedule: e.target.checked})}/></label>
+        </div>
         <label className="ff-setting-field">哔哔提示词<textarea value={value.interactionPrompt} disabled={disabled} rows={5} maxLength={3000}
             placeholder={DEFAULT_FRIEND_FEED_PROMPT} onChange={e => change({interactionPrompt: e.target.value})}/></label>
         <p className="friend-feed-settings-hint">控制发动态和评论的语气、互动偏好。所有角色共用这份风格提示词，也可规定首页的话题与内容偏好。留空使用默认风格。保存后从下一次生成起生效。</p>

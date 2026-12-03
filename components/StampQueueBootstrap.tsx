@@ -17,7 +17,7 @@ const StampQueueBootstrap: React.FC = () => {
     useEffect(() => {
         if (!isDataLoaded || !char || !userProfile) return;
         startStampQueue(char.id, { char, user: userProfile, apiConfig });
-    }, [isDataLoaded, char?.id, userProfile?.id, apiConfig]);
+    }, [isDataLoaded, char?.id, userProfile, apiConfig]);
 
     return null;
 };

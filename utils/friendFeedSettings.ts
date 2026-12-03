@@ -19,6 +19,10 @@ export interface FriendFeedSettings {
     coverImages?: Record<string,string>;
     interactionPrompt: string;
     npcPrompt: string;
+    autoPostEnabled: boolean;
+    autoPostDailyLimit: number;
+    autoPostWithImage: boolean;
+    autoPostRespectSchedule: boolean;
     theme: 'island' | 'moments' | 'insta' | 'journal' | 'weibo' | 'twitter';
     layout: 'paper' | 'timeline' | 'compact';
     fontSize: 14 | 16 | 18;
@@ -37,7 +41,9 @@ export const defaultFriendFeedSettings = (): FriendFeedSettings => ({
     userBio: '', userAccounts: [],
     weiboHomeMode: 'default',
     coverImages: {},
-    interactionPrompt: DEFAULT_FRIEND_FEED_PROMPT, npcPrompt: DEFAULT_FRIEND_NPC_PROMPT, theme: 'moments', layout: 'paper', fontSize: 14, showCover: true,
+    interactionPrompt: DEFAULT_FRIEND_FEED_PROMPT, npcPrompt: DEFAULT_FRIEND_NPC_PROMPT,
+    autoPostEnabled: false, autoPostDailyLimit: 3, autoPostWithImage: true, autoPostRespectSchedule: true,
+    theme: 'moments', layout: 'paper', fontSize: 14, showCover: true,
     replyMode: 'immediate', npcEnabled: true, realContentEnabled: false, hideRealPosts: false, shareImagesEnabled: false,
     characterWeights: {}, contentWeights: {self: 60, related: 30, stranger: 10}, identities: {},
 });
@@ -82,6 +88,10 @@ export function resolveFriendFeedSettings(value?: Partial<FriendFeedSettings> | 
         coverImages:record(value?.coverImages)?Object.fromEntries(Object.entries(value.coverImages).filter((entry):entry is [string,string]=>typeof entry[1]==='string'&&/^blobref:[a-zA-Z0-9_-]+$/.test(entry[1]))):{},
         interactionPrompt: typeof value?.interactionPrompt === 'string' ? value.interactionPrompt.slice(0, 3000) : defaults.interactionPrompt,
         npcPrompt: typeof value?.npcPrompt === 'string' ? value.npcPrompt.slice(0, 3000) : defaults.npcPrompt,
+        autoPostEnabled: value?.autoPostEnabled === true,
+        autoPostDailyLimit: Math.max(1, Math.min(5, Math.round(Number(value?.autoPostDailyLimit) || defaults.autoPostDailyLimit))),
+        autoPostWithImage: value?.autoPostWithImage !== false,
+        autoPostRespectSchedule: value?.autoPostRespectSchedule !== false,
         theme: ['island', 'moments', 'insta', 'journal', 'weibo', 'twitter'].includes(value?.theme || '') ? value!.theme! : defaults.theme,
         layout: ['paper', 'timeline', 'compact'].includes(value?.layout || '') ? value!.layout! : defaults.layout,
         fontSize: [14, 16, 18].includes(value?.fontSize || 0) ? value!.fontSize! : defaults.fontSize,

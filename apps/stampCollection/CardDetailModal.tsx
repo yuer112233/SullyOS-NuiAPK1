@@ -194,7 +194,7 @@ const CardDetailModal: React.FC<CardDetailModalProps> = ({
             patchCard(card.id, current => ({
                 ...current,
                 level: STAMP_MAX_CARD_LEVEL,
-                finale,
+                finale: { ...finale, createdAt: Date.now() },
                 imagePrompt: current.imagePrompt || finale.imagePrompt,
             }));
             addToast('结局写完了', 'success');

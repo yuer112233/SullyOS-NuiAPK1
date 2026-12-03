@@ -1082,6 +1082,16 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [realtimeConfig.userHolidays]);
+  // 哔哔自主发帖：只在后台调度器里按开关、上限与作息判断，视图不参与逻辑。
+  useEffect(() => {
+    if (!isDataLoaded) return;
+    let stopped = false;
+    let stopScheduler: (() => void) | undefined;
+    void import('../utils/friendFeedAutoPost').then(module => {
+      if (!stopped) stopScheduler = module.startFriendFeedAutoPostScheduler(() => ({user: userProfile, api: apiConfig, realtime: realtimeConfig}));
+    }).catch(() => {});
+    return () => { stopped = true; stopScheduler?.(); };
+  }, [isDataLoaded, userProfile, apiConfig, realtimeConfig]);
   const [memoryPalaceConfig, setMemoryPalaceConfig] = useState<MemoryPalaceGlobalConfig>(() => {
     try {
       const saved = localStorage.getItem('os_memory_palace_config');

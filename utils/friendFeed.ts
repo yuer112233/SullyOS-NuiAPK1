@@ -81,7 +81,7 @@ function normalizeReplyJobs(state: FriendFeedState) {
 export interface FriendFeedState {version: 1; setupSeen?: boolean; publicFeed?: boolean; archivedCircles?: FriendCircle[];
     accountGraph?:FriendAccountGraph;
     userInbox?:FriendUserNotice[];
-    refreshLease?: {id: string; until: number}; circles: FriendCircle[]; posts: FriendPost[]; settings?: FriendFeedSettings; replyJobs?: FriendReplyJob[];
+    refreshLease?: {id: string; until: number}; autoPostLastAttemptAt?: number; circles: FriendCircle[]; posts: FriendPost[]; settings?: FriendFeedSettings; replyJobs?: FriendReplyJob[];
     follows?:Record<string,string[]>; notices?:FriendNotice[]; weiboBindings?:FriendWeiboBinding[]; weiboStreams?:FriendWeiboStream[]; syncLimit?:number; hiddenSources?:string[]}
 export const PUBLIC_FRIEND_FEED = 'public';
 /** Keep the legacy groups as archive metadata; post IDs, comments and memories never change. */
@@ -152,7 +152,7 @@ export function parseFriendFeed(raw: string | null): FriendFeedState {
             && (j.lease === undefined || (text(j.lease.id) && time(j.lease.until))))))) {
         throw new Error('哔哔数据无法读取，请保留备份后重试');
     }
-    if (data.publicFeed !== undefined && typeof data.publicFeed !== 'boolean' || data.refreshLease !== undefined && (!text(data.refreshLease?.id) || !time(data.refreshLease?.until))) throw new Error('哔哔刷新状态无法读取');
+    if (data.publicFeed !== undefined && typeof data.publicFeed !== 'boolean' || data.refreshLease !== undefined && (!text(data.refreshLease?.id) || !time(data.refreshLease?.until)) || data.autoPostLastAttemptAt !== undefined && !time(data.autoPostLastAttemptAt)) throw new Error('哔哔刷新状态无法读取');
     if (data.follows !== undefined && (!data.follows || typeof data.follows !== 'object' || Array.isArray(data.follows) || !Object.values(data.follows).every(ids))) throw new Error('哔哔关注数据无法读取');
     if (data.notices !== undefined && (!Array.isArray(data.notices) || !data.notices.every((n:any)=>n && text(n.id) && text(n.charId) && text(n.postId) && time(n.createdAt)
         && (n.done===undefined || typeof n.done==='boolean') && (n.lease===undefined || text(n.lease.id) && time(n.lease.until))))) throw new Error('哔哔通知数据无法读取');

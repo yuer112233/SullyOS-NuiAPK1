@@ -354,7 +354,7 @@ async function callCoupleLlm(args: {
     }
 
     const messages = await ContextBuilder.buildCharacterRequest(
-        { char: working, user, instructions: args.instructions },
+        { char: working, user, instructions: args.instructions, scene: 'apps.stamp' },
         args.history || [],
     );
 
