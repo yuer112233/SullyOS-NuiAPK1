@@ -1,6 +1,6 @@
 import React, { Component, ErrorInfo } from 'react';
 import { cleanErrorStack, errorDetails, formatUnknownError } from '../../utils/errorSelfCheck';
-import { isChunkLoadError, tryAutoReloadForChunkError } from '../../utils/chunkLoadRecovery';
+import { isChunkLoadError, reloadPageBypassingCache, tryAutoReloadForChunkError } from '../../utils/chunkLoadRecovery';
 import { formatDiagnosticTimestamp, readCompactBuildString, redactRelayTokensInText } from '../../utils/networkRequestSource';
 import { trackEvent } from '../../utils/analytics';
 import { INSTALLED_APPS, HIDDEN_APP_NAMES } from '../../constants';
@@ -200,7 +200,7 @@ class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorBoundary
 
     private handleReload = () => {
         trackEvent('点刷新重试（资源加载失败）');
-        window.location.reload();
+        reloadPageBypassingCache();
     };
 
     render() {

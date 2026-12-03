@@ -15,7 +15,7 @@ import { applySttCorrections } from './speechToText';
 
 export const STT_REPLACE_STORAGE_KEY = 'os_stt_replace_rules_v1';
 /** 存储结构版本：升级内置规则时用它做迁移，避免老用户还跑旧表。 */
-export const STT_RULES_VERSION = 3;
+export const STT_RULES_VERSION = 4;
 /** 替换词占位符：运行时替换成当前角色名。 */
 export const STT_CHAR_TOKEN = '{char}';
 
@@ -47,11 +47,13 @@ export const DEFAULT_STT_REPLACE_RULES: SttReplaceRule[] = [
     {
         id: 'default-name-xiaoyi',
         // xiao yi 同音 / 近音 / 连读误识别的全量兜底，优先于普通词典。
-        pattern: '一点消音|[小萧消交][一雨宇羽语艺益役音易义意毅]|[飘漂]移|香叶',
+        // 首字覆盖 小萧消晓肖笑宵筱校效孝潇箫啸淆；第二字覆盖 yi 的全部常见同音字，
+        // 包括「萧逸」被识别成「晓逸 / 萧亦 / 小依」这类以前漏掉的情况。
+        pattern: '一点消音|[小萧消销硝嚣枭骁晓肖笑宵筱校效孝潇箫啸淆交][一乙医雨宇羽语艺益役疫音易义议意毅逸亦奕依怡以已忆轶溢译异翼亿谊仪宜疑弈绎驿沂漪抑屹]|[飘漂]移|香叶',
         replacement: STT_CHAR_TOKEN,
         priority: 0,
         scope: 'call',
-        note: '小一 / 小艺 / 消易 / 交易 / 一点消音 → 人名（仅呼叫或短句）',
+        note: '小一 / 小艺 / 晓逸 / 萧亦 / 消易 / 交易 / 一点消音 → 人名（仅呼叫或短句）',
     },
     {
         id: 'default-xiao-yi',
@@ -163,6 +165,8 @@ function compile(pattern: string): { regex: RegExp; source: string } | null {
 
 /** 呼叫前缀：这些词后面跟名字，才算在喊人。 */
 const CALL_PREFIX = /(呼叫|叫|喊|找|艾特|@)$/;
+/** 名字后面常见的接话词：识别成「小雨你在吗」时也能认出这是在叫名字。 */
+const AFTER_NAME = /^[你您他她它在啊呀呢吗哈好吧嘛哦诶喂快别帮给我咱]/;
 /** 词与词之间的隔断：标点、空白、引号。 */
 const BOUNDARY = /[\s，,。.！!？?、;；:：~～…—\-\/()（）「」『』"“”']/;
 const TRAILING_PUNCT = /[，,。.！!？?\s、~～…]+$/;
@@ -202,7 +206,7 @@ export function applySttReplaceRule(text: string, rule: SttReplaceRule, charName
         const prevChar = start > 0 ? text[start - 1] : '';
         const nextChar = end < text.length ? text[end] : '';
         const beforeOk = start === 0 || BOUNDARY.test(prevChar) || CALL_PREFIX.test(text.slice(Math.max(0, start - 3), start));
-        const afterOk = end >= text.length || BOUNDARY.test(nextChar);
+        const afterOk = end >= text.length || BOUNDARY.test(nextChar) || AFTER_NAME.test(nextChar);
         out += text.slice(last, start);
         out += wholeSentence || (beforeOk && afterOk) ? replacement : match[0];
         last = end;

@@ -333,7 +333,7 @@ const CallPreferencesSheet: React.FC<CallPreferencesSheetProps> = ({
                       className={`w-full rounded-xl border px-3 py-2 text-xs focus:outline-none ${lightTheme ? 'border-[#262239]/12 bg-white text-[#262239] placeholder:text-[#262239]/30' : 'border-white/12 bg-white/[0.04] text-white/85 placeholder:text-white/25'}`}
                     />
                     <p className={`mt-1 text-[10px] leading-4 ${lightTheme ? 'text-[#262239]/45' : 'text-white/32'}`}>
-                      逗号分隔；随云端识别请求作为 prompt 发出，帮模型认准人名和口头词。留空不发这个参数。
+                      逗号分隔；随云端识别请求作为 prompt 发出，帮模型认准人名和口头词。留空不发这个参数。SenseVoice 这类模型不读取 prompt，热词对它无效，靠下面的正则规则兜底。
                     </p>
                   </div>
                   <div>

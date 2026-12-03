@@ -55,6 +55,21 @@ export const isChunkLoadError = (err: unknown): boolean => {
 };
 
 /**
+ * 整页重载，并给入口地址带上一次性查询参数。
+ * 只 reload() 时，浏览器/托管平台可能把旧的 index.html 交给页面，刷新后仍引用同一个
+ * 已经被删掉的 hash chunk，表现成「一直崩、刷新也没用」。换一个 URL 才能稳定绕过这层缓存。
+ */
+export const reloadPageBypassingCache = (): void => {
+    try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('_r', String(Date.now()));
+        window.location.replace(url.toString());
+    } catch {
+        window.location.reload();
+    }
+};
+
+/**
  * 尝试自动整页刷新来恢复 chunk 加载失败。
  * 明确离线时保留当前页面，不消耗冷却额度；联网后由用户手动重试。
  * 返回发起刷新或阻止刷新的原因，调用方据此展示手动恢复提示。
@@ -70,6 +85,6 @@ export const tryAutoReloadForChunkError = (): ChunkAutoReloadResult => {
         // sessionStorage 不可用时没法防刷新循环 → 不自动刷, 走手动按钮兜底
         return 'storage-unavailable';
     }
-    window.location.reload();
+    reloadPageBypassingCache();
     return 'reloading';
 };

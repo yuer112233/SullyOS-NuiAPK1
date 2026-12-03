@@ -166,6 +166,14 @@ describe('STT replacement rules', () => {
     expect(sanitizeSttText('做交易', { charName: '萧逸', rules: DEFAULT_STT_REPLACE_RULES })).toBe('做交易');
     expect(sanitizeSttText('下小雨', { charName: '萧逸', rules: DEFAULT_STT_REPLACE_RULES })).toBe('下小雨');
   });
+
+  it('covers xiao-yi homophone variants and names followed by a vocative particle', () => {
+    expect(sanitizeSttText('晓逸你在吗', { charName: '萧逸', rules: DEFAULT_STT_REPLACE_RULES })).toBe('萧逸你在吗');
+    expect(sanitizeSttText('萧亦', { charName: '萧逸', rules: DEFAULT_STT_REPLACE_RULES })).toBe('萧逸');
+    expect(sanitizeSttText('小依你在哪', { charName: '萧逸', rules: DEFAULT_STT_REPLACE_RULES })).toBe('萧逸你在哪');
+    // 前面还有别的词时不当成在叫人，避免把天气、交易这类正常叙述改掉。
+    expect(sanitizeSttText('今天小雨你在吗', { charName: '萧逸', rules: DEFAULT_STT_REPLACE_RULES })).toBe('今天小雨你在吗');
+  });
 });
 
 describe('speechToText WAV encoding & provider transcription', () => {
