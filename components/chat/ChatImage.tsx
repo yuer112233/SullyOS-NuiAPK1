@@ -35,7 +35,17 @@ export function ImageViewer({ value, fallback, name, onClose }: { value: string;
 
 export default function ChatImage({ value, original, name, selectionMode, eager, onLoad }: { value: string; original?: string; name?: string; selectionMode: boolean; eager?: boolean; onLoad?: () => void }) {
     const [open, setOpen] = useState(false);
+    // 最新一条图片消息在生成/上传/下载完成前先占住位置，避免气泡里一片空白像卡死了。
+    // 只有 eager（当前最新）才显示骨架，历史图滑进视野时不跟着闪。
+    const [loaded, setLoaded] = useState(false);
+    useEffect(() => { setLoaded(false); }, [value]);
     return <><button className="chat-image-thumbnail" type="button" aria-label="查看大图" onClick={e => { if (selectionMode) return; e.stopPropagation(); setOpen(true); }}>
-        <TokenImg value={value} className="max-w-[200px] max-h-[300px] rounded-2xl" alt="聊天图片" loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={onLoad} />
+        {eager && !loaded && (
+            <span className="chat-image-skeleton" role="status" aria-live="polite">
+                <span className="chat-image-skeleton-spinner" aria-hidden="true" />
+                <span className="chat-image-skeleton-text">正在接收图片…</span>
+            </span>
+        )}
+        <TokenImg value={value} className="max-w-[200px] max-h-[300px] rounded-2xl" alt="聊天图片" loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={() => { setLoaded(true); onLoad?.(); }} />
     </button>{open && <ImageViewer value={original || value} fallback={value} name={name} onClose={() => setOpen(false)} />}</>;
 }

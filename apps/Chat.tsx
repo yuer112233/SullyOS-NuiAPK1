@@ -352,6 +352,9 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
         waterlineAlreadyAhead: boolean;
     } | null>(null);
     const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
+    // 重抽图片走的是本页自己的生成调用，不在 useChatAI 的 pendingChatImages 里；
+    // 单开一份，保证「重新生成」期间聊天里也有一条正在生成的占位。
+    const [retryingImages, setRetryingImages] = useState<{ prompt: string; caption?: string; startedAt: number }[]>([]);
     const [imagePromptDraft, setImagePromptDraft] = useState('');
     const [selectedEmoji, setSelectedEmoji] = useState<Emoji | null>(null);
     const [selectedCategory, setSelectedCategory] = useState<EmojiCategory | null>(null); // For deletion modal
@@ -1597,14 +1600,16 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
     }, [saveCurrentScrollTop]);
 
     useEffect(() => {
-        if (isTyping && scrollRef.current && !selectionMode && windowedFocusMsgId === null) {
+        // 生图占位出现在 isTyping 结束之后：只盯 isTyping 时，占位会被塞在可视区下面，
+        // 用户看到的就是「角色说完了、然后干等」。占位一出现也把聊天滚到底。
+        if ((isTyping || pendingChatImages.length > 0 || retryingImages.length > 0) && scrollRef.current && !selectionMode && windowedFocusMsgId === null) {
             const now = Date.now();
             if (now - scrollThrottleRef.current > 150) {
                 scrollThrottleRef.current = now;
                 scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
             }
         }
-    }, [messages, isTyping, streamingBubbles, streamingThinking, inboxStatus, recallStatus, searchStatus, diaryStatus, selectionMode, windowedFocusMsgId]);
+    }, [messages, isTyping, streamingBubbles, streamingThinking, pendingChatImages.length, retryingImages.length, inboxStatus, recallStatus, searchStatus, diaryStatus, selectionMode, windowedFocusMsgId]);
 
     // 白框提示音：当 char 新发的消息成为会话最后一条时播放一次（用户自己/历史/翻旧消息都不响）。
     // 声音配置编码在白框 CSS 注释里（角色 chromeCustomCss 覆盖全局 chatChromeCustomCss），随白框分享一起走。
@@ -3421,6 +3426,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
         setModalType('none');
         setSelectedMessage(null);
         addToast('正在重新生成这张图片…', 'info');
+        setRetryingImages(prev => [...prev.filter(p => p.prompt !== prompt), { prompt, startedAt: Date.now() }]);
         try {
             const { ref } = await generateImageWithApi(prompt, apiConfig.imageApi, {
                 appName: '消息',
@@ -3436,6 +3442,9 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
             trackEvent('重抽图片', { 来源: '聊天' });
         } catch (error: any) {
             addToast(`重新生成失败：${error?.message || '未知错误'}`, 'error');
+        } finally {
+            // 和主流程一样留 800ms，避免图一闪就替换、占位来不及显示。
+            setTimeout(() => setRetryingImages(prev => prev.filter(p => p.prompt !== prompt)), 800);
         }
     };
 
@@ -4495,13 +4504,13 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
                     </div>
                 )}
 
-                {pendingChatImages.length > 0 && !selectionMode && pendingChatImages.map((item, i) => (
+                {(pendingChatImages.length > 0 || retryingImages.length > 0) && !selectionMode && [...pendingChatImages, ...retryingImages].map((item, i) => (
                     <div key={`image-pending-${i}`} role="status" aria-live="polite" className="flex items-end gap-3 px-3 mb-6 animate-fade-in">
                         <button type="button" onClick={openCharacterProfile} aria-label={`查看${char.name}的角色名片`} className="shrink-0"><TokenImg value={char.avatar} className={chatPendingAvatarClass} /></button>
                         <div className="bg-white px-4 py-3 rounded-2xl shadow-sm flex items-center gap-3">
                             <span className="h-4 w-4 shrink-0 rounded-full border-2 border-emerald-200 border-t-emerald-500 animate-spin" aria-hidden="true" />
                             <div className="min-w-0">
-                                <div className="text-xs text-slate-500 font-medium">正在生成照片中…</div>
+                                <div className="text-xs text-slate-500 font-medium">正在生成并发送照片…</div>
                                 {(item.caption || item.prompt) && (
                                     <div className="text-[10px] text-slate-400 mt-0.5 max-w-[200px] truncate">{item.caption || item.prompt}</div>
                                 )}

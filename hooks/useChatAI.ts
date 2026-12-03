@@ -2520,9 +2520,14 @@ export const useChatAI = ({
                     loadRefreshMessages: readRefreshTailForHandover,
                     addToast,
                     onChatImageStatus: status => {
-                        setPendingChatImages(prev => status.phase === 'start'
-                            ? [...prev.filter(p => p.prompt !== status.prompt), { prompt: status.prompt, caption: status.caption, startedAt: Date.now() }]
-                            : prev.filter(p => p.prompt !== status.prompt));
+                        if (status.phase === 'start') {
+                            setPendingChatImages(prev => [...prev.filter(p => p.prompt !== status.prompt), { prompt: status.prompt, caption: status.caption, startedAt: Date.now() }]);
+                            return;
+                        }
+                        // 生图很快时 start / done 会落在同一帧，占位直接消失、用户什么都看不到。
+                        // 统一留 800ms，让「正在生成照片」确实出现在聊天里。
+                        const finishedPrompt = status.prompt;
+                        setTimeout(() => setPendingChatImages(prev => prev.filter(p => p.prompt !== finishedPrompt)), 800);
                     },
                     setRecallStatus,
                     setSearchStatus,
