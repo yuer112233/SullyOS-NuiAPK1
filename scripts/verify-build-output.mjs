@@ -26,9 +26,26 @@ try {
 const startRefs = [];
 for (const match of html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)) startRefs.push(match[1]);
 
+/**
+ * 已知不会被真正 fetch 的库内兜底字符串。这些路径是依赖的默认配置/Node 端候选名，
+ * 应用在对应功能里始终显式传入替代实现；若未来某条真的需要在运行时加载，
+ * 请把文件放进 public/ 对应目录让它随构建进入 dist，而不是删这里的条目。
+ */
+const ALLOW_MISSING = new Set([
+  // pdf.js：fallbackWorkerSrc 仅在 AMD/Node 环境用；浏览器走 GlobalWorkerOptions.workerSrc
+  // （vite 已产出带 hash 的 pdf.worker.min-*.js，见 utils/pdfText.ts）
+  'assets/build/pdf.worker.js',
+  // @zip.js/zip.js：默认 workerURI，应用所有 ZipReader 调用点都传 useWebWorkers:false，
+  // 该 worker 文件不会被创建
+  'assets/build/core/web-worker-wasm.js',
+  // public/vendor/tailwind-3.4.17.js：这是 tailwind Node 端 CLI 的配置文件候选名数组
+  // （配合 fs.accessSync），浏览器 Play CDN 版只读内联 tailwind.config 全局，不 fetch
+  'vendor/tailwind.config.js',
+]);
+
 const queue = startRefs.map(ref => ({ ref, from: indexPath }));
 const visited = new Set();
-const missing = new Set();
+const missing = new Map();
 const JS_REF = /["']((?:\.\/|\/|assets\/)[^"'\s]+?\.(?:js|css))["']/g;
 
 while (queue.length) {
@@ -39,7 +56,8 @@ while (queue.length) {
   if (visited.has(target)) continue;
   visited.add(target);
   if (!(await isFile(target))) {
-    missing.add(relative(dist, target).split('\\').join('/'));
+    const rel = relative(dist, target).split('\\').join('/');
+    if (!ALLOW_MISSING.has(rel)) missing.set(rel, relative(dist, from).split('\\').join('/'));
     continue;
   }
   if (!target.endsWith('.js')) continue;
@@ -49,7 +67,7 @@ while (queue.length) {
 
 if (missing.size) {
   console.error('[verify-build] 构建产物不完整，以下文件被引用但不存在：');
-  for (const file of [...missing].sort()) console.error(`  - ${file}`);
+  for (const [file, from] of [...missing.entries()].sort()) console.error(`  - ${file}（引用自 ${from}）`);
   console.error('[verify-build] 请重新完整构建后再部署，不要上传缺文件的 dist。');
   process.exit(1);
 }
