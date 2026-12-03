@@ -54,6 +54,8 @@ GitHub Pages 和 Cloudflare Actions 发布在 `pnpm run build` 完成后，运�
 
 仓库里的 `vercel.json` 与 `netlify.toml` 统一用 `pnpm run build`：直接 `vite build` 会漏掉聊天基础样式与 worker 产物。这两个平台没有跨构建的持久目录，历史 hash 文件必须自行持久化；没有保留时旧页面会命中 404，`utils/chunkLoadRecovery.ts` 的自动恢复与应用内「刷新重试」都会给入口加一次性参数重新取页面，避免刷新后仍拿到旧 HTML。
 
+`pnpm run build` 末尾会跑 `scripts/verify-build-output.mjs`：从 `dist/index.html` 出发遍历所有 JS 引用，任何一个懒加载 chunk 缺失就让构建失败并列出文件名。构建内存不足或上传被截断时，用它拦住残缺 dist，不要跳过这一步直接部署。
+
 超过保留窗口或没有历史文件时，旧页面仍可能遇到 404。SW 看到这种响应就记下「这一版已经被替换」，之后入口页面和不带 hash 的固定名称文件（主题、图标等）都改成先走网络、断网时才用旧版的缓存，让新页面拿到跟它配套的文件。这样 `utils/chunkLoadRecovery.ts` 的自动刷新能直接拿到新页面，不会卡在旧入口上。这个标记存在该版本自己的入口快照里，SW 重启后还在，随该版本一起清理。浏览器明确离线时不发起自动整页刷新，也不消耗刷新冷却额度；错误页提示联网后手动重试，联网事件本身不会触发刷新。
 
 Pages 上传与部署共用带 `github.run_id`、`github.run_attempt` 的产物名。重跑失败任务可能保留同一运行前一次的产物；固定使用 `github-pages` 会让部署工具找到多份同名文件而失败。唯一名称仅解决重试的产物选择，不代表已解决 Pages 服务端 `syncing_files` 超时；部署成功后仍须核对站点返回的构建标识。
